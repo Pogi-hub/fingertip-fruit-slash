@@ -1,0 +1,12 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Local game data
+highscore.txt
+
+# Editor / OS
+.DS_Store
+.vscode/
+tempCodeRunnerFile.py
