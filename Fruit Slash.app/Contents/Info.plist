@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Fruit Slash</string>
+	<key>CFBundleDisplayName</key>
+	<string>Fruit Slash</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.fruitslash.launcher</string>
+	<key>CFBundleVersion</key>
+	<string>1.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleExecutable</key>
+	<string>FruitSlash</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>11.0</string>
+	<!-- The launcher window (Python) shows its own Dock icon; hide this script's one. -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Fruit Slash uses the camera to follow your finger so you can slice fruit.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>

@@ -1,3 +1,4 @@
+import argparse
 import sys
 import time
 
@@ -11,14 +12,24 @@ from utils import draw_text
 
 WINDOW = "Fingertip Fruit Slash"
 TARGET_FPS = 60
+CAMERA_ERROR = 3  # exit code the launcher looks for to show camera help
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Fingertip Fruit Slash")
+    parser.add_argument("--mode", choices=["classic", "rush"],
+                        help="skip the start screen and begin this mode right away")
+    parser.add_argument("--fullscreen", action="store_true", help="start in full screen")
+    return parser.parse_args()
 
 
 def main():
+    args = parse_args()
     try:
         camera = Camera()
     except RuntimeError as e:
         print(e)
-        sys.exit(1)
+        sys.exit(CAMERA_ERROR)
 
     sounds = Sounds()
     tracker = HandTracker(camera)
@@ -27,7 +38,12 @@ def main():
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(WINDOW, camera.width, camera.height)
-    fullscreen = False
+    fullscreen = args.fullscreen
+    if fullscreen:
+        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+    if args.mode:
+        game.start(args.mode)
+    camera_lost = False
     show_fps = False
     render_fps = 0.0
 
@@ -38,6 +54,7 @@ def main():
             seq, frame, tips, stamp = tracker.latest()
             if tracker.failed:
                 print("Lost camera feed.")
+                camera_lost = True
                 break
             if frame is None:  # camera still warming up
                 cv2.waitKey(10)
@@ -86,6 +103,8 @@ def main():
         camera.release()
         sounds.close()
         cv2.destroyAllWindows()
+    if camera_lost:
+        sys.exit(CAMERA_ERROR)
 
 
 if __name__ == "__main__":
