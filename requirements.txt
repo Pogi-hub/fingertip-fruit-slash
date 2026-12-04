@@ -1,3 +1,5 @@
 opencv-python
-mediapipe==0.10.14
+# 0.10.21 is the newest mediapipe that still has the mp.solutions API used here
+mediapipe==0.10.21
 numpy
+pygame

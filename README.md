@@ -2,7 +2,22 @@
 
 A fruit-slicing game you control with your index fingertip in front of your Mac's camera.
 
-## Setup
+## Easiest way to play (no typing)
+
+1. Open the `FruitNinja` folder in Finder and double-click **Fruit Slash**.
+2. The first time, it sets itself up (downloads about 150 MB, takes a few minutes). Just leave the window open.
+3. Click **Play - One Finger** or **Play - Two Hands**. If your Mac asks to use the camera, click **Allow**.
+
+If the Mac doesn't have a suitable Python, Fruit Slash says so and links to the Python 3.12 installer.
+Keep the app inside this folder. To put it on the Desktop or in the Dock, right-click it, choose **Make Alias**, and move the alias.
+
+If you copy this folder to another Mac, macOS may block the app the first time.
+Right-click it and choose **Open**. On newer macOS versions, use **System Settings > Privacy & Security > Open Anyway**.
+The launcher's own log is at `~/Library/Logs/FruitSlash.log`.
+
+## Setup (by hand)
+
+Needs Python 3.9 to 3.12, because mediapipe 0.10.21 (the last version with the `mp.solutions` API) has no newer builds.
 
 ```bash
 python3 -m venv venv
@@ -13,7 +28,9 @@ pip install -r requirements.txt
 ## Run
 
 ```bash
-venv/bin/python src/main.py
+venv/bin/python src/main.py                     # start screen
+venv/bin/python src/main.py --mode classic      # jump straight into a mode (classic or rush)
+venv/bin/python src/main.py --fullscreen
 ```
 
 The first time you run it, macOS asks for camera permission for your terminal or VS Code. Allow it, then run the game again.
@@ -39,6 +56,9 @@ Keys: `1`/`2` pick mode, `P` pause, `M` mute, `F` fullscreen, `D` show FPS, `Q`/
 
 | File | Purpose |
 |---|---|
+| `Fruit Slash.app` | Double-click starter: finds a Python with Tkinter and opens the launcher |
+| `launcher/starter/` | Source of the app's small compiled main program. It stays running so macOS asks for the camera as "Fruit Slash" (a script or python.org's Python can't get camera access when started from Finder). Rebuild with `build.sh`; re-signing makes macOS ask for the camera again |
+| `launcher/launcher.py` | Launcher window: first-run setup, Play buttons, best scores, camera help |
 | `src/main.py` | Main loop: camera → hand tracking → game update → draw |
 | `src/camera.py` | Mirrored webcam frames |
 | `src/hand_tracker.py` | Camera + MediaPipe fingertip detection on a background thread |
