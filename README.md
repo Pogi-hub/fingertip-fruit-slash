@@ -1,12 +1,21 @@
 # Fingertip Fruit Slash
 
-A fruit-slicing game you control with your index fingertip in front of your Mac's camera.
+A fruit-slicing game you control with your index fingertip in front of your camera. Play it in the browser, or run it on a Mac.
+
+![A round of Two-Hand Rush: a blade trail cuts across the wooden board, sliced lemon halves fly apart in a burst of juice, and the score reads 5](docs/images/gameplay.jpg)
 
 ## Play in the browser
 
 **https://pogi-hub.github.io/fingertip-fruit-slash/**: nothing to install. Works in Chrome, Edge, Firefox and Safari, on computers and phones.
 Click **Start with camera** and allow the camera; hand tracking runs inside the browser, so the video never leaves your device.
-No camera? Drag with the mouse or a finger instead. The web version lives in `web/`: `index.html` is the landing page with the rules, `play.html` is the game, and `fruit-art.js` draws the fruit for both.
+No camera? Drag with the mouse or a finger instead.
+
+<p>
+  <img src="docs/images/landing.jpg" width="72%" alt="The landing page: the headline 'Slice fruit with your fingertip', a Play now button, and a practice board with three fruit to slice">
+  <img src="docs/images/phone.jpg" width="24%" alt="The landing page on a phone, with the headline, Play now button and practice board stacked">
+</p>
+
+The web version lives in `web/`: `index.html` is the landing page with the rules, `play.html` is the game, and `fruit-art.js` draws the fruit for both.
 
 ## Easiest way to play on a Mac (no typing)
 
@@ -43,6 +52,8 @@ The first time you run it, macOS asks for camera permission for your terminal or
 
 ## How to play
 
+![The start screen: the title, the rules in two lines, and two fruit to slice, an apple for Classic and a watermelon for Two-Hand Rush](docs/images/start-screen.jpg)
+
 Slice a fruit on the start screen to pick a mode (or press `1` / `2`):
 
 - **Classic**: one finger, 3 lives. The game gets busier over the first 90 seconds.
@@ -55,6 +66,8 @@ Rules:
 - **Frost fruit** (icy blue): slows time for 4 seconds.
 - **Golden fruit**: +5 points.
 - Best scores are saved per mode.
+
+<img src="docs/images/rules.jpg" width="720" alt="What each thing is worth: fruit +1, golden fruit +5, frost fruit +1 and slow time, bomb game over, combo +3 or more">
 
 Keys: `1`/`2` pick mode, `P` pause, `M` mute, `F` fullscreen, `D` show FPS, `Q`/`Esc` quit.
 
