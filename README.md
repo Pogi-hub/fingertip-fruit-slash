@@ -6,7 +6,7 @@ A fruit-slicing game you control with your index fingertip in front of your Mac'
 
 **https://pogi-hub.github.io/fingertip-fruit-slash/**: nothing to install. Works in Chrome, Edge, Firefox and Safari, on computers and phones.
 Click **Start with camera** and allow the camera; hand tracking runs inside the browser, so the video never leaves your device.
-No camera? Drag with the mouse or a finger instead. The web version lives in `web/index.html`.
+No camera? Drag with the mouse or a finger instead. The web version lives in `web/`: `index.html` is the landing page with the rules, `play.html` is the game, and `fruit-art.js` draws the fruit for both.
 
 ## Easiest way to play on a Mac (no typing)
 
