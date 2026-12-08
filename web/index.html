@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fingertip Fruit Slash</title>
-<meta name="description" content="Slice fruit by swiping your finger in front of your webcam. Hand tracking runs in your browser, so your video never leaves your device.">
+<title>Fingertip Fruit Slash: slice fruit with your finger</title>
+<meta name="description" content="A browser game: point your finger at the webcam and swipe to slice flying fruit. Nothing to install, and your camera video never leaves your device.">
 <meta name="theme-color" content="#2a1a12">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -12,885 +12,354 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Outfit:wght@400;600;800&display=swap">
 <style>
-/* Layout: one full-bleed canvas (the cutting board) with the HUD pinned to its
-   corners and text cards floating above the menu fruit. */
+/* The page is the cutting board: vertical walnut planks, saffron for anything
+   you can press, Shrikhand only for stamped headings and point values. */
 :root{
-  --board:#2a1a12; --board-2:#3b2519; --grain:#4a2f20;
-  --saffron:#ffb000; --paper:#fff4e0; --muted:#c9a98c; --danger:#ff4d3d; --ice:#9fd8ff; --pink:#ff5fa2;
+  --walnut:#2a1a12; --plank:#3b2519; --grain:#4a2f20; --deep:#1f130d;
+  --saffron:#ffb000; --saffron-deep:#9a5a00; --paper:#fff4e0; --muted:#d4b89c; --ice:#9fd8ff; --danger:#ff6a55;
   --display:"Shrikhand","Georgia",serif;
   --text:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --pad-t:max(14px,env(safe-area-inset-top)); --pad-r:max(16px,env(safe-area-inset-right));
-  --pad-b:max(14px,env(safe-area-inset-bottom)); --pad-l:max(16px,env(safe-area-inset-left));
+  --gutter:clamp(20px,5vw,56px);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--board);color:var(--paper);font-family:var(--text);-webkit-user-select:none;user-select:none}
-canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-video{display:none}
-button{font:inherit;color:inherit}
-button:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;color:var(--paper);font:400 18px/1.6 var(--text);
+  background:
+    repeating-linear-gradient(90deg,transparent 0 calc(min(160px,25vw) - 2px),rgba(0,0,0,.32) calc(min(160px,25vw) - 2px) min(160px,25vw)),
+    linear-gradient(var(--plank),var(--walnut) 900px,var(--deep));
+  background-color:var(--deep)}
+html{background:var(--deep)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--paper);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 var(--gutter)}
 
-/* HUD */
-.hud{position:fixed;inset:0;pointer-events:none}
-.score{position:absolute;left:var(--pad-l);top:var(--pad-t);font-family:var(--display);font-size:clamp(40px,7vw,72px);line-height:1;color:var(--saffron);text-shadow:0 3px 0 #7a3d00,0 8px 24px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
-.best{font:600 15px var(--text);color:var(--muted);margin-top:6px;text-shadow:none}
-.modeTitle{position:absolute;left:50%;top:var(--pad-t);transform:translateX(-50%);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:13px;color:var(--muted);text-align:center}
-.freeze{width:min(300px,50vw);height:8px;margin:8px auto 0;border-radius:99px;background:rgba(159,216,255,.2);overflow:hidden}
-.freeze i{display:block;height:100%;background:var(--ice);box-shadow:0 0 12px var(--ice)}
-.right{position:absolute;right:var(--pad-r);top:var(--pad-t);text-align:right}
-.lives{display:flex;gap:8px;justify-content:flex-end}
-.lives span{font-family:var(--display);font-size:clamp(28px,4.5vw,44px);color:rgba(255,244,224,.25);transition:color .2s,transform .2s}
-.lives span.lost{color:var(--danger);transform:scale(1.15) rotate(-8deg)}
-.speed{font-weight:800;color:var(--ice);margin-top:4px;font-variant-numeric:tabular-nums}
-.status{position:absolute;left:var(--pad-l);bottom:var(--pad-b);display:flex;align-items:center;gap:8px;background:rgba(20,12,8,.75);border:1px solid rgba(255,176,0,.25);padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;pointer-events:auto;max-width:calc(100vw - 32px)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
-.dot.ok{background:#5fd35f;box-shadow:0 0 10px #5fd35f}
-.dot.warn{background:var(--saffron)}
-.dot.bad{background:var(--danger)}
-.status button,.controls button{border:0;border-radius:999px;cursor:pointer}
-.status button{font-size:13px;color:var(--board);background:var(--saffron);padding:4px 10px;font-weight:600}
-.dock{position:absolute;right:var(--pad-r);bottom:var(--pad-b);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.mini{width:min(180px,30vw);aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:2px solid rgba(255,176,0,.4);background:#000}
-.mini canvas{display:block;width:100%;height:100%}
-.controls{display:flex;gap:6px;background:rgba(20,12,8,.75);border:1px solid rgba(255,176,0,.25);border-radius:999px;padding:5px;pointer-events:auto}
-.controls button{background:transparent;padding:6px 11px;font-size:14px;font-weight:600;color:var(--paper)}
-.controls button:hover{background:rgba(255,244,224,.1)}
-.controls kbd{font:600 11px var(--text);color:var(--muted);margin-left:4px}
-@media (pointer:coarse){kbd{display:none}}
-@media (max-width:640px){.mini,kbd{display:none}.status{bottom:calc(var(--pad-b) + 52px)}}
+/* Shared type */
+h1,h2{font-family:var(--display);font-weight:400;line-height:.98;margin:0;color:var(--paper);text-shadow:0 4px 0 #6b2a10,0 14px 40px rgba(0,0,0,.45)}
+h1{font-size:clamp(48px,7.4vw,92px);transform:rotate(-3deg);transform-origin:left center;max-width:9ch}
+h2{font-size:clamp(34px,4.6vw,56px);transform:rotate(-2deg);transform-origin:left center}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--muted);max-width:34ch;margin:26px 0 0}
+section{padding:clamp(56px,9vw,112px) 0 0}
+section > .wrap > p.intro{color:var(--muted);max-width:52ch;margin:18px 0 0}
 
-/* Cards above the menu fruit */
-.card{position:fixed;left:50%;top:max(7vh,calc(var(--pad-t) + 56px));transform:translateX(-50%);width:min(620px,calc(100% - 32px));text-align:center;pointer-events:none}
-.card h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,8.5vw,80px);line-height:.95;margin:0;color:var(--paper);text-shadow:0 4px 0 #6b2a10,0 14px 40px rgba(0,0,0,.6);text-wrap:balance;transform:rotate(-3deg)}
-.card p{color:var(--muted);font-size:clamp(15px,2.2vw,18px);line-height:1.45;margin:12px auto 0;max-width:46ch}
-.card .tips{color:var(--paper)}
-.card .tips b{color:var(--ice);font-weight:600}.card .tips b.gold{color:var(--saffron)}
-.card .big{font-family:var(--display);font-size:clamp(56px,11vw,96px);color:var(--saffron);margin:4px 0 0;line-height:1}
-.card .hint{font-weight:600;color:var(--paper)}
-.card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-.card .row button{pointer-events:auto;font:600 14px var(--text);background:rgba(20,12,8,.6);border:1px solid rgba(255,244,224,.35);border-radius:999px;padding:7px 14px;cursor:pointer}
-.card .row button:hover{border-color:var(--saffron)}
+/* Buttons */
+.actions{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:34px}
+.play{display:inline-block;background:var(--saffron);color:var(--walnut);text-decoration:none;font:800 19px/1 var(--text);padding:18px 30px;border-radius:14px;box-shadow:0 6px 0 var(--saffron-deep);transition:transform .08s,box-shadow .08s}
+.play:hover{background:#ffc02e}
+.play:active{transform:translateY(4px);box-shadow:0 2px 0 var(--saffron-deep)}
+.quiet{font-weight:600;text-underline-offset:4px;text-decoration-thickness:1px;padding:10px 2px}
+.quiet:hover{color:var(--saffron)}
 
-/* Paused + start screens */
-.overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,12,8,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:24px}
-.overlay[hidden]{display:none}
-.panel{width:min(520px,100%);text-align:center;background:linear-gradient(#3b2519,#2a1a12);border:1px solid rgba(255,176,0,.3);border-radius:22px;padding:clamp(22px,5vw,36px);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.panel h1,.panel h2{font-family:var(--display);font-weight:400;margin:0;line-height:.95;color:var(--paper);text-shadow:0 4px 0 #6b2a10}
-.panel h1{font-size:clamp(42px,10vw,68px);transform:rotate(-3deg)}
-.panel h2{font-size:clamp(40px,9vw,60px)}
-.panel p{color:var(--muted);line-height:1.5;margin:14px auto 0;max-width:40ch}
-.panel .privacy{font-size:13px;margin-top:18px}
-.panel .primary{display:block;width:100%;margin-top:22px;background:var(--saffron);color:var(--board);border:0;border-radius:14px;padding:15px 18px;font:800 18px var(--text);cursor:pointer;box-shadow:0 6px 0 #9a5a00}
-.panel .primary:active{transform:translateY(3px);box-shadow:0 3px 0 #9a5a00}
-.panel .secondary{margin-top:14px;background:none;border:0;color:var(--paper);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}
+/* Hero */
+.hero{padding-top:clamp(28px,6vw,72px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;text-decoration:none;margin-bottom:clamp(36px,7vw,80px)}
+.brand img{width:34px;height:34px;border-radius:8px}
+.hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,64px);align-items:center}
+.board{position:relative;border-radius:26px;background:linear-gradient(#3e271b,#24160f);box-shadow:inset 0 0 0 1px rgba(255,176,0,.22),0 30px 70px rgba(0,0,0,.45);overflow:hidden}
+.board canvas{display:block;width:100%;aspect-ratio:1/1;max-height:520px;touch-action:none;cursor:crosshair}
+.board .hint{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-weight:600;font-size:15px;color:var(--paper);pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8);padding:0 16px}
+.board .hint a{pointer-events:auto;color:var(--saffron)}
+.board .tally{position:absolute;top:14px;left:18px;font-family:var(--display);font-size:34px;color:var(--saffron);text-shadow:0 3px 0 #7a3d00;pointer-events:none}
+
+/* How to play: a real sequence, so numbered */
+.steps{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,48px);counter-reset:step}
+.steps li{counter-increment:step;border-top:2px solid rgba(255,176,0,.35);padding-top:18px}
+.steps li::before{content:counter(step);display:block;font-family:var(--display);font-size:46px;line-height:1;color:var(--saffron);margin-bottom:10px}
+.steps h3{font-size:21px;margin:0 0 6px;font-weight:800}
+.steps p{margin:0;color:var(--muted);max-width:32ch}
+
+/* What comes flying: a fruit-stall price list */
+.price{list-style:none;padding:0;margin:40px 0 0;max-width:860px}
+.price li{display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:center;padding:20px 0;border-top:1px solid rgba(255,244,224,.12)}
+.price li:last-child{border-bottom:1px solid rgba(255,244,224,.12)}
+.price canvas{width:120px;height:72px;display:block}
+.price .line{display:flex;align-items:baseline;gap:12px}
+.price h3{margin:0;font-size:22px;font-weight:800;white-space:nowrap}
+.price .leader{flex:1;border-bottom:3px dotted rgba(255,244,224,.3);transform:translateY(-6px);min-width:24px}
+.price .val{font-family:var(--display);font-size:clamp(24px,3vw,32px);color:var(--saffron);white-space:nowrap}
+.price .val.ice{color:var(--ice)}
+.price .val.bad{color:var(--danger)}
+.price p{margin:4px 0 0;color:var(--muted);max-width:56ch}
+
+/* Modes */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,40px);margin-top:40px}
+.mode{display:grid;grid-template-columns:96px 1fr;gap:18px;align-items:start;padding:24px;border-radius:20px;background:rgba(20,12,8,.42);border:1px solid rgba(255,244,224,.1)}
+.mode canvas{width:96px;height:96px}
+.mode h3{font-family:var(--display);font-weight:400;font-size:30px;margin:0;line-height:1.05}
+.mode p{margin:8px 0 0;color:var(--muted)}
+.mode .how{color:var(--paper);font-weight:600;margin-top:12px}
+kbd{font:800 14px var(--text);background:var(--paper);color:var(--walnut);border-radius:6px;padding:1px 7px;box-shadow:0 2px 0 var(--muted)}
+
+/* Good to know */
+.tips{display:grid;grid-template-columns:1fr 1fr;gap:10px 48px;margin:32px 0 0;padding:0;list-style:none;max-width:980px}
+.tips li{padding:14px 0 14px 26px;position:relative;color:var(--muted)}
+.tips li::before{content:"";position:absolute;left:0;top:24px;width:10px;height:10px;border-radius:50%;background:var(--saffron)}
+.tips strong{color:var(--paper);font-weight:600}
+
+/* Last call */
+.last{padding:clamp(64px,10vw,120px) 0 clamp(48px,8vw,88px);text-align:left}
+.last p{color:var(--muted);margin:16px 0 0;max-width:46ch}
+footer{border-top:1px solid rgba(255,244,224,.12);padding:26px 0 40px;color:var(--muted);font-size:15px}
+footer a{text-underline-offset:3px}
+
+@media (max-width:860px){
+  .hero-grid,.modes,.tips{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  h1{max-width:none}
+}
+@media (max-width:520px){
+  body{font-size:17px}
+  .price li{grid-template-columns:84px 1fr;gap:14px}
+  .price canvas{width:84px;height:56px}
+  .price .line{flex-wrap:wrap;gap:2px 10px}
+  .price .leader{display:none}
+  .mode{grid-template-columns:72px 1fr;padding:18px}
+  .mode canvas{width:72px;height:72px}
+}
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Fruit slicing game board"></canvas>
-<video id="cam" playsinline muted></video>
 
-<div class="hud">
-  <div class="score" id="hudScore" hidden><span id="score">0</span><div class="best" id="best">Best 0</div></div>
-  <div class="modeTitle" id="hudMode" hidden><span id="modeName">Classic</span><div class="freeze" id="freeze" hidden><i id="freezeBar"></i></div></div>
-  <div class="right" id="hudRight" hidden>
-    <div class="lives" id="lives" aria-label="Misses"><span>✕</span><span>✕</span><span>✕</span></div>
-    <div class="speed" id="speed" hidden>Speed ×1.00</div>
-  </div>
-  <div class="status" id="statusBox" role="status"><i class="dot" id="dot"></i><span id="status">Camera off</span><button id="camBtn" hidden>Turn on camera</button></div>
-  <div class="dock">
-    <div class="mini" id="mini" hidden><canvas id="miniCv" width="320" height="240"></canvas></div>
-    <div class="controls">
-      <button id="pauseBtn" hidden>Pause<kbd>P</kbd></button>
-      <button id="muteBtn">Sound on<kbd>M</kbd></button>
-      <button id="fsBtn">Full screen<kbd>F</kbd></button>
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="icon.png" alt="">Fingertip Fruit Slash</a>
+    <div class="hero-grid">
+      <div>
+        <h1>Slice fruit with your fingertip</h1>
+        <p class="lede">Point at your webcam and swipe. Fruit flies up, and your finger is the blade. It runs right here in the browser, with nothing to install.</p>
+        <div class="actions">
+          <a class="play" href="play.html">Play now</a>
+          <a class="quiet" href="#rules">How to play</a>
+        </div>
+      </div>
+      <div class="board">
+        <div class="tally" id="tally" aria-live="polite"></div>
+        <canvas id="demo" aria-label="Practice board: swipe across a fruit with your mouse or finger to slice it"></canvas>
+        <p class="hint" id="hint">Try it: swipe across a fruit with your mouse or finger</p>
+      </div>
     </div>
   </div>
-</div>
+</header>
 
-<div class="card" id="menu" hidden>
-  <h1>Fingertip Fruit Slash</h1>
-  <p class="tips">Swipe fast with your index finger. Avoid bombs. Don't drop 3 fruit.<br><b>Frost fruit</b> slows time. <b class="gold">Golden fruit</b> is worth +5.</p>
-  <p class="hint">Slice a fruit below to pick a mode</p>
-  <div class="row"><button data-mode="classic">Classic <kbd>1</kbd></button><button data-mode="rush">Two-Hand Rush <kbd>2</kbd></button></div>
-</div>
-<div class="card" id="over" hidden>
-  <h1>Game over</h1>
-  <div class="big" id="finalScore">0</div>
-  <p id="overNote">Classic · Best 0</p>
-  <p class="hint">Slice a fruit to play again</p>
-  <div class="row"><button data-mode="classic">Classic <kbd>1</kbd></button><button data-mode="rush">Two-Hand Rush <kbd>2</kbd></button></div>
-</div>
+<main>
+  <section id="rules">
+    <div class="wrap">
+      <h2>How to play</h2>
+      <ol class="steps">
+        <li><h3>Turn on the camera</h3><p>Click Play now, then Start with camera. Your browser asks once, and the video stays on your device.</p></li>
+        <li><h3>Raise one finger</h3><p>Sit about an arm's length from the screen. A glowing dot follows the tip of your index finger.</p></li>
+        <li><h3>Swipe fast</h3><p>Slow moves don't cut. Whip your finger through a fruit to slice it in half.</p></li>
+      </ol>
+    </div>
+  </section>
 
-<div class="overlay" id="start">
-  <div class="panel" role="dialog" aria-labelledby="startTitle">
-    <h1 id="startTitle">Fingertip Fruit Slash</h1>
-    <p>Wave your index finger in front of the camera to slice flying fruit. Two-Hand Rush gives each hand its own blade.</p>
-    <button class="primary" id="startCam">Start with camera</button>
-    <button class="secondary" id="startMouse">No camera? Play with mouse or touch</button>
-    <p class="privacy">Hand tracking runs in your browser. Your camera video never leaves this device.</p>
-  </div>
-</div>
-<div class="overlay" id="paused" hidden>
-  <div class="panel">
-    <h2>Paused</h2>
-    <p>Press P or click below to keep playing.</p>
-    <button class="primary" id="resumeBtn">Resume</button>
-  </div>
-</div>
+  <section id="scoring">
+    <div class="wrap">
+      <h2>What comes flying</h2>
+      <p class="intro">Everything is tossed up from the bottom of the screen. Here's what each thing is worth.</p>
+      <ul class="price">
+        <li><canvas data-kinds="apple,orange,watermelon,lime" aria-hidden="true"></canvas>
+          <div><div class="line"><h3>Fruit</h3><span class="leader"></span><span class="val">+1</span></div>
+          <p>Apples, oranges, limes, lemons, plums and watermelons. Let one fall and you lose a life. Lose three and the round is over.</p></div></li>
+        <li><canvas data-kinds="golden" aria-hidden="true"></canvas>
+          <div><div class="line"><h3>Golden fruit</h3><span class="leader"></span><span class="val">+5</span></div>
+          <p>Glows gold and sparkles. Worth five points, and letting it fall costs nothing.</p></div></li>
+        <li><canvas data-kinds="frost" aria-hidden="true"></canvas>
+          <div><div class="line"><h3>Frost fruit</h3><span class="leader"></span><span class="val ice">+1 &amp; slow time</span></div>
+          <p>Icy blue with a snowflake. Puts everything in slow motion for 4 seconds.</p></div></li>
+        <li><canvas data-kinds="bomb" aria-hidden="true"></canvas>
+          <div><div class="line"><h3>Bomb</h3><span class="leader"></span><span class="val bad">Game over</span></div>
+          <p>Black, with a red rim and a lit fuse. Swipe around it. Letting a bomb fall is safe.</p></div></li>
+        <li><canvas data-kinds="lemon,plum,apple" data-combo aria-hidden="true"></canvas>
+          <div><div class="line"><h3>Combo</h3><span class="leader"></span><span class="val">+3 or more</span></div>
+          <p>Slice three or more fruit in one swipe and get a bonus point for each of them.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="modes">
+    <div class="wrap">
+      <h2>Two ways to play</h2>
+      <p class="intro">On the start screen, slice the fruit for the mode you want. Each mode keeps its own best score in this browser.</p>
+      <div class="modes">
+        <div class="mode"><canvas data-kinds="apple" data-big aria-hidden="true"></canvas>
+          <div><h3>Classic</h3>
+          <p>One finger and three lives. The fruit comes thicker and faster over the first minute and a half.</p>
+          <p class="how">Slice the apple, or press <kbd>1</kbd></p></div></div>
+        <div class="mode"><canvas data-kinds="watermelon" data-big aria-hidden="true"></canvas>
+          <div><h3>Two-Hand Rush</h3>
+          <p>Each index finger gets its own blade, gold and pink. More fruit in every wave, and the game keeps speeding up to two and a half times.</p>
+          <p class="how">Slice the watermelon, or press <kbd>2</kbd></p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tips">
+    <div class="wrap">
+      <h2>Good to know</h2>
+      <ul class="tips">
+        <li><strong>Light helps.</strong> Play in a bright room, with the light in front of you rather than behind you.</li>
+        <li><strong>Lost your blade?</strong> Press <kbd>C</kbd> during a game to show a small camera picture, and keep your hand inside the dashed box.</li>
+        <li><strong>No camera?</strong> Drag with the mouse, or with your finger on a phone or tablet.</li>
+        <li><strong>Keys:</strong> <kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>F</kbd> full screen, <kbd>C</kbd> camera picture.</li>
+        <li><strong>Private by design.</strong> Hand tracking runs inside your browser. No video or image is ever uploaded.</li>
+        <li><strong>Works best</strong> in an up-to-date Chrome, Edge, Firefox or Safari.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="last">
+    <div class="wrap">
+      <h2>Ready when you are</h2>
+      <p>Raise a finger, allow the camera, and see how long you last.</p>
+      <div class="actions"><a class="play" href="play.html">Play now</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Fingertip Fruit Slash is open source. There's also a Mac version that runs outside the browser: <a href="https://github.com/Pogi-hub/fingertip-fruit-slash">see it on GitHub</a>.</div>
+</footer>
 
 <script type="module">
-const $ = id => document.getElementById(id);
-const cv = $('game'), ctx = cv.getContext('2d');
-const video = $('cam');
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-const TAU = Math.PI * 2;
+import {FRUITS, NORMAL, drawWhole, drawHalf} from './fruit-art.js';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 
-/* ------------------------------------------------------------------ rules
-   Same rules as the Python game (src/game.py). Distances are designed for a
-   1280x720 screen and scaled to the window: S for sizes, HS for heights. */
-const START_LIVES = 3, COMBO_WINDOW = 0.3, HIT_PAD = 8, FREEZE_TIME = 4, FREEZE_SCALE = 0.45, RUSH_MAX = 2.5;
-const MODES = {
-  classic: {title: 'Classic', sub: 'one finger · 3 lives', hands: 1, button: 'apple'},
-  rush:    {title: 'Two-Hand Rush', sub: 'both hands · keeps speeding up', hands: 2, button: 'watermelon'},
-};
-const FRUITS = {
-  apple:      {r: 38, skin: '#d62b2b', dark: '#8f1414', flesh: '#fff1c2', inner: '#fffbe8', juice: '#fff2a1', detail: 'stem'},
-  orange:     {r: 40, skin: '#ff9a1a', dark: '#d86e00', flesh: '#ffb54a', inner: '#ffe2b0', juice: '#ffa21f', detail: 'dots'},
-  lime:       {r: 34, skin: '#76b82a', dark: '#4a7f14', flesh: '#c9eb8f', inner: '#f1fadf', juice: '#b6e35c', detail: 'dots'},
-  lemon:      {r: 36, skin: '#f5cf1b', dark: '#c09a00', flesh: '#fff07a', inner: '#fffbd6', juice: '#ffe94d', detail: 'dots'},
-  plum:       {r: 34, skin: '#7b2d8f', dark: '#4b1159', flesh: '#ffcf3d', inner: '#fff3c4', juice: '#c06bd4', detail: 'stem'},
-  watermelon: {r: 55, skin: '#2e7d32', dark: '#174d1b', flesh: '#e8344e', inner: '#ff6b7d', juice: '#ff2e4d', detail: 'stripes'},
-  // Specials: spawned on purpose, never at random, and dropping them costs nothing
-  frost:      {r: 36, skin: '#8fd0ff', dark: '#4c9be0', flesh: '#e1f4ff', inner: '#ffffff', juice: '#bfe8ff', detail: 'snow', special: true, glow: '#d9f1ff'},
-  golden:     {r: 34, skin: '#ffc21a', dark: '#c98a00', flesh: '#ffe58a', inner: '#fff6cc', juice: '#ffd84d', detail: 'sparkle', special: true, glow: '#fff0a8'},
-};
-const NORMAL = ['apple', 'orange', 'lime', 'lemon', 'plum', 'watermelon'];
+/* ---------------- price list and mode pictures (static) */
+function drawIcons() {
+  const DPR = Math.min(devicePixelRatio || 1, 2);
+  for (const cv of document.querySelectorAll('canvas[data-kinds]')) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w) continue;
+    cv.width = w * DPR; cv.height = h * DPR;
+    const c = cv.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, w, h);
+    const kinds = cv.dataset.kinds.split(',');
+    const big = 'big' in cv.dataset, n = kinds.length;
+    const r = big ? w * 0.4 : Math.min(h * 0.36, w / (n + 1) * 0.95);
+    kinds.forEach((kind, i) => {
+      const bomb = kind === 'bomb', base = bomb ? 36 : FRUITS[kind].r;
+      const S = r / base;
+      const x = n === 1 ? w / 2 : r + (w - 2 * r) * i / (n - 1), y = bomb ? h * 0.6 : h / 2 + (n > 1 && i % 2 ? h * 0.06 : 0);
+      const o = {kind, bomb, special: !bomb && !!FRUITS[kind].special, r: base * S * (bomb ? 0.82 : 1), x, y, angle: bomb ? 0.25 : -0.3 + i * 0.5, t: 0.3};
+      drawWhole(c, o, S * (bomb ? 0.82 : 1));
+    });
+    if ('combo' in cv.dataset) {   // one blade stroke through all three
+      c.save(); c.lineCap = 'round';
+      c.strokeStyle = 'rgba(255,176,0,.75)'; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(4, h * 0.75); c.lineTo(w - 4, h * 0.25); c.stroke();
+      c.strokeStyle = '#fff8e8'; c.lineWidth = 2.5; c.stroke(); c.restore();
+    }
+  }
+}
 
-/* ------------------------------------------------------------------ screen */
-let W = 0, H = 0, DPR = 1, S = 1, HS = 1;
-const G = () => 900 * HS;                       // gravity, px/s²
-const boardCv = document.createElement('canvas'), bctx = boardCv.getContext('2d');
+/* ---------------- hero practice board: slice with mouse or touch */
+const cv = document.getElementById('demo'), c = cv.getContext('2d');
+const hint = document.getElementById('hint'), tally = document.getElementById('tally');
+const SLOTS = [[0.27, 0.36], [0.70, 0.30], [0.50, 0.62]];
+let W = 0, H = 0, S = 1, DPR = 1, count = 0, running = false, visible = true;
+let fruits = [], halves = [], drops = [], texts = [], trail = [];
 function resize() {
   DPR = Math.min(devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight;
-  HS = H / 720;
-  S = Math.max(0.6, Math.min(1.5, Math.min(W / 1024, H / 720)));
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  boardCv.width = cv.width; boardCv.height = cv.height;
-  bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawBoard(bctx);
-  if (game.state !== 'play') placeButtons();
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  S = Math.min(W, H) / 300;
 }
-function drawBoard(c) {
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#3b2519'); g.addColorStop(1, '#1f130d');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const pw = Math.max(110, W / 7);
-  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 2;
-  for (let x = pw; x < W; x += pw) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
-  c.strokeStyle = 'rgba(120,78,50,.18)'; c.lineWidth = 1;
-  for (let x = 0; x < W; x += pw) for (let j = 1; j < 5; j++) {
-    c.beginPath(); const gx = x + j * pw / 5;
-    for (let y = 0; y <= H; y += 40) c.lineTo(gx + Math.sin(y * 0.012 + x + j) * 6, y);
-    c.stroke();
-  }
+function spawn(i, delay = 0) {
+  const kind = i === 1 && count > 0 && Math.random() < 0.3 ? pick(['golden', 'frost']) : pick(NORMAL);
+  fruits[i] = {kind, bomb: false, special: !!FRUITS[kind].special, angle: rand(0, TAU), spin: reduce ? 0 : rand(-0.6, 0.6), t: 0, born: performance.now() / 1000 + delay, alive: true, slot: i};
 }
-
-/* ------------------------------------------------------------------ sound
-   Synthesized like src/sounds.py, so there are no audio files. */
-const audio = {ctx: null, bank: null, muted: localStorage.getItem('fts-muted') === '1'};
-function unlockAudio() {
-  if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  audio.ctx = new AC();
-  audio.bank = buildBank(audio.ctx);
+SLOTS.forEach((_, i) => spawn(i, i * 0.12));
+function place(o, now) {
+  const [sx, sy] = SLOTS[o.slot];
+  o.r = FRUITS[o.kind].r * S * (o.kind === 'watermelon' ? 0.85 : 1.05);
+  o.x = sx * W; o.y = sy * H + (reduce ? 0 : Math.sin(now * 1.8 + o.slot * 2) * 6 * S);
 }
-function buildBank(ac) {
-  const rate = ac.sampleRate;
-  const buf = (dur, fn, vol) => {
-    const n = Math.floor(rate * dur), b = ac.createBuffer(1, n, rate), d = b.getChannelData(0);
-    fn(d, n);
-    for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, d[i])) * vol;
-    return b;
-  };
-  const sweepPhase = (f0, f1, n) => { let ph = 0; const out = new Float32Array(n); for (let i = 0; i < n; i++) { ph += TAU * (f0 + (f1 - f0) * i / n) / rate; out[i] = Math.sin(ph); } return out; };
-  const slice = p => buf(0.2, (d, n) => {
-    const sw = sweepPhase(1800 * p, 500 * p, n); let prev = Math.random() * 2 - 1;
-    for (let i = 0; i < n; i++) {
-      const t = i / rate, nz = Math.random() * 2 - 1;
-      d[i] = (nz - prev) * Math.exp(-t * 22) * 0.6 + sw[i] * Math.exp(-t * 18) * 0.4 + (Math.random() * 2 - 1) * Math.exp(-((t - 0.04) ** 2) / 0.0004) * 0.3;
-      prev = nz;
-    }
-  }, 0.45);
-  const notes = (freqs, dur) => buf(dur * freqs.length, d => {
-    const n = Math.floor(rate * dur);
-    freqs.forEach((f, k) => { for (let i = 0; i < n; i++) d[k * n + i] = Math.sin(TAU * f * i / rate) * Math.exp(-i / rate * 18); });
-  }, 0.35);
-  const sweep = (f0, f1, dur) => buf(dur, (d, n) => { const s = sweepPhase(f0, f1, n); for (let i = 0; i < n; i++) d[i] = s[i] * Math.exp(-i / rate * 8); }, 0.35);
-  return {
-    slice: [0.85, 1, 1.15, 1.3].map(slice),
-    bomb: [buf(1.0, (d, n) => {
-      let acc = 0, peak = 1e-6; const r = new Float32Array(n);
-      for (let i = 0; i < n; i++) { acc += Math.random() * 2 - 1; r[i] = acc; peak = Math.max(peak, Math.abs(acc)); }
-      const boom = sweepPhase(90, 35, n);
-      for (let i = 0; i < n; i++) d[i] = (r[i] / peak * 0.8 + boom[i]) * Math.exp(-i / rate * 3.5);
-    }, 0.8)],
-    miss: [buf(0.3, (d, n) => { const s = sweepPhase(220, 90, n); for (let i = 0; i < n; i++) d[i] = s[i] * Math.exp(-i / rate * 9); }, 0.5)],
-    combo: [notes([660, 880, 1100, 1320], 0.07)],
-    golden: [notes([1320, 1760, 2200], 0.06)],
-    frost: [buf(0.7, (d, n) => { for (let i = 0; i < n; i++) { const t = i / rate; d[i] = (Math.sin(TAU * 1500 * t) + Math.sin(TAU * 2010 * t) + Math.sin(TAU * 2620 * t)) / 3 * (0.6 + 0.4 * Math.sin(TAU * 14 * t)) * Math.exp(-t * 4); } }, 0.4)],
-    start: [sweep(300, 1200, 0.25)],
-    speedup: [notes([600, 900], 0.08)],
-  };
-}
-function play(name) {
-  if (audio.muted || !audio.bank || !audio.ctx || audio.ctx.state !== 'running') return;
-  const src = audio.ctx.createBufferSource();
-  src.buffer = pick(audio.bank[name]);
-  src.connect(audio.ctx.destination);
-  src.start();
-}
-
-/* ------------------------------------------------------------------ blades */
-const LIFETIME = 0.18, GRACE = 0.15;
-const minSpeed = () => 600 * Math.max(0.5, Math.min(W / 1280, HS));   // px/s that counts as a slash
-class OneEuro {   // smooths jitter when still, barely smooths fast swipes
-  constructor(minCutoff = 1, beta = 0.02, dCutoff = 3) { Object.assign(this, {minCutoff, beta, dCutoff}); this.reset(); }
-  reset() { this.xPrev = null; this.dxPrev = 0; this.tPrev = null; }
-  static alpha(cutoff, dt) { const tau = 1 / (TAU * cutoff); return 1 / (1 + tau / dt); }
-  f(x, t) {
-    if (this.tPrev === null) { this.xPrev = x; this.tPrev = t; return x; }
-    const dt = Math.max(t - this.tPrev, 1e-3), dx = (x - this.xPrev) / dt;
-    const dxHat = OneEuro.alpha(this.dCutoff, dt) * dx + (1 - OneEuro.alpha(this.dCutoff, dt)) * this.dxPrev;
-    const a = OneEuro.alpha(this.minCutoff + this.beta * Math.abs(dxHat), dt);
-    const xHat = a * x + (1 - a) * this.xPrev;
-    this.xPrev = xHat; this.dxPrev = dxHat; this.tPrev = t;
-    return xHat;
-  }
-}
-class Blade {
-  constructor(color) { this.color = color; this.pts = []; this.fx = new OneEuro(); this.fy = new OneEuro(); this.taken = 0; }
-  active(now) { return this.pts.length > 0 && now - this.pts[this.pts.length - 1].t < GRACE; }
-  last() { const p = this.pts[this.pts.length - 1]; return p ? [p.x, p.y] : null; }
-  add(x, y, t) {
-    if (this.pts.length && t - this.pts[this.pts.length - 1].t > GRACE) this.pts.length = 0;
-    if (!this.pts.length) { this.fx.reset(); this.fy.reset(); }
-    this.pts.push({x, y, sx: this.fx.f(x, t), sy: this.fy.f(y, t), t});
-  }
-  prune(now) { while (this.pts.length && now - this.pts[0].t > LIFETIME) this.pts.shift(); }
-  // Every new fast movement since the last call, as cut segments (raw positions: no lag)
-  takeCuts(out) {
-    const ms = minSpeed();
-    for (let i = 1; i < this.pts.length; i++) {
-      const a = this.pts[i - 1], b = this.pts[i];
-      if (b.t <= this.taken) continue;
-      const sp = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(b.t - a.t, 1e-3);
-      if (sp >= ms) out.push({x0: a.x, y0: a.y, x1: b.x, y1: b.y, angle: Math.atan2(b.y - a.y, b.x - a.x)});
-    }
-    if (this.pts.length) this.taken = this.pts[this.pts.length - 1].t;
-  }
-  draw(c) {
-    const p = this.pts, n = p.length;
-    if (!n) return;
-    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < n; i++) {
-      const k = i / n;
-      c.strokeStyle = pass ? `rgba(255,250,235,${0.5 + k * 0.5})` : this.color;
-      c.globalAlpha = pass ? 1 : 0.25 + k * 0.6;
-      c.lineWidth = (pass ? 2 + k * 6 : 6 + k * 16) * S;
-      c.beginPath(); c.moveTo(p[i - 1].sx, p[i - 1].sy); c.lineTo(p[i].sx, p[i].sy); c.stroke();
-    }
-    c.globalAlpha = 1;
-    const e = p[n - 1];
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(e.sx, e.sy, 6 * S, 0, TAU); c.fill();
-    c.strokeStyle = this.color; c.lineWidth = 2.5; c.beginPath(); c.arc(e.sx, e.sy, 10 * S, 0, TAU); c.stroke();
-    c.restore();
-  }
-}
-const handBlades = [new Blade('#ffb000'), new Blade('#ff5fa2')];   // saffron, pink
-const pointerBlades = new Map();
-
-/* ------------------------------------------------------------------ objects */
-function makeObj(kind) {
-  const bomb = kind === 'bomb';
-  return {kind, bomb, special: !bomb && !!FRUITS[kind].special, x: 0, y: 0, vx: 0, vy: 0,
-          r: (bomb ? 36 : FRUITS[kind].r) * S, angle: rand(0, TAU), spin: rand(-1, 1) * (bomb ? 2.1 : 3.1), t: 0, alive: true};
-}
-function step(o, dt) { o.vy += G() * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.angle += o.spin * dt; o.t += dt; }
-const offscreen = o => (o.vy > 0 && o.y - o.r > H) || o.x + o.r < -200 || o.x - o.r > W + 200;
-function launch(o) {
-  o.x = rand(W * 0.15, W * 0.85);
-  const apex = rand(0.55, 0.85) * H;
-  o.y = H + o.r;
-  o.vy = -Math.sqrt(2 * G() * (apex + o.r));
-  o.vx = (W / 2 - o.x) * rand(0.2, 0.7) + rand(-80, 80) * S;
-  return o;
-}
-function sliceObj(o, angle) {
+function slice(o, ang) {
   o.alive = false;
-  const out = [];
   for (const side of [0, Math.PI]) {
-    const ang = angle + side, normal = ang + Math.PI / 2, push = 160 * S;
-    out.push({kind: o.kind, r: o.r, x: o.x, y: o.y, angle: ang, spin: rand(-4.2, 4.2), t: 0,
-              vx: o.vx * 0.6 + Math.cos(normal) * push, vy: Math.min(o.vy, 0) * 0.4 + Math.sin(normal) * push});
+    const a = ang + side, n = a + Math.PI / 2;
+    halves.push({kind: o.kind, r: o.r, x: o.x, y: o.y, angle: a, spin: rand(-4, 4), vx: Math.cos(n) * 150 * S, vy: Math.sin(n) * 150 * S - 120 * S, t: 0});
   }
-  return out;
+  for (let i = 0; i < 18; i++) {
+    const a = rand(0, TAU), s = rand(80, 340) * S, life = rand(0.35, 0.8);
+    drops.push({x: o.x, y: o.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80 * S, life, max: life, color: FRUITS[o.kind].juice, size: rand(1.5, 4) * S});
+  }
+  const pts = o.kind === 'golden' ? 5 : 1;
+  count += pts;
+  texts.push({s: '+' + pts, x: o.x, y: o.y - o.r, life: 0.8});
+  tally.textContent = count;
+  if (count >= 3) hint.innerHTML = 'Nice. Now try it with your finger: <a href="play.html">play the real game</a>';
+  setTimeout(() => spawn(o.slot), 700);
 }
-const segHits = (c, x, y, r) => {
-  const dx = c.x1 - c.x0, dy = c.y1 - c.y0, l = dx * dx + dy * dy;
-  let t = l ? ((x - c.x0) * dx + (y - c.y0) * dy) / l : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - (c.x0 + t * dx), y - (c.y0 + t * dy)) <= r;
-};
-
-/* ------------------------------------------------------------------ effects */
-let particles = [], texts = [], stains = [];
-function splash(x, y, color, count = 22, speed = 420) {
-  for (let i = 0; i < count; i++) {
-    const a = rand(0, TAU), s = rand(0.3, 1) * speed * S, life = rand(0.4, 0.9);
-    particles.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120 * S, life, max: life, color, size: rand(2, 5.5) * S});
-  }
+function hits(ax, ay, bx, by, o) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.y - ay) * dy) / l));
+  return Math.hypot(o.x - (ax + t * dx), o.y - (ay + t * dy)) <= o.r + 6;
 }
-function explosion(x, y) {
-  for (let i = 0; i < 70; i++) {
-    const a = rand(0, TAU), s = rand(0.2, 1) * 800 * S, life = rand(0.5, 1.2);
-    particles.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, color: i % 3 ? '#ffcf6b' : '#ff5a2a', size: rand(2, 6) * S});
+function onMove(e) {
+  const rect = cv.getBoundingClientRect(), now = performance.now() / 1000;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const ev of (evs.length ? evs : [e])) {
+    const p = {x: ev.clientX - rect.left, y: ev.clientY - rect.top, t: (ev.timeStamp || performance.now()) / 1000};
+    const q = trail[trail.length - 1];
+    trail.push(p);
+    if (!q || p.t - q.t > 0.08) continue;
+    const speed = Math.hypot(p.x - q.x, p.y - q.y) / Math.max(p.t - q.t, 1e-3);
+    if (speed < 420 * Math.max(0.6, S * 0.7)) continue;
+    for (const o of fruits) if (o && o.alive && now >= o.born + 0.25 && hits(q.x, q.y, p.x, p.y, o)) slice(o, Math.atan2(p.y - q.y, p.x - q.x));
   }
+  wake();
 }
-function stain(x, y, r, color) {
-  stains.push({x, y, r: r * rand(1.3, 1.8), c: color, a: 0.5, seed: rand(0, 100)});
-  if (stains.length > 16) stains.shift();
-}
-function addText(s, x, y, color = '#fff4e0', scale = 1, life = 0.8) { texts.push({s, x, y, color, scale, life, max: life}); }
+cv.addEventListener('pointermove', onMove);
+cv.addEventListener('pointerdown', e => { trail = []; onMove(e); });
 
-/* ------------------------------------------------------------------ game state */
-const game = {state: 'menu', mode: 'classic', score: 0, lives: START_LIVES, elapsed: 0, spawnTimer: 1, objects: [], pending: [],
-              halves: [], combo: 0, lastSlice: -1, overTimer: null, speed: 1, nextSpeedStep: 1.25, freeze: 0, paused: false,
-              shake: 0, flash: 0, menuT: 0, buttons: {}, visibleHands: 0};
-let best = {};
-try { best = JSON.parse(localStorage.getItem('fts-best') || '{}') || {}; } catch (e) { best = {}; }
-const handsNeeded = () => game.state === 'play' ? MODES[game.mode].hands : 1;
-
-function placeButtons() {
-  Object.entries(MODES).forEach(([mode, info], i) => {
-    const b = game.buttons[mode] && game.buttons[mode].alive ? game.buttons[mode] : makeObj(info.button);
-    b.r = 62 * S; b.x = W * (0.32 + 0.36 * i); b.baseY = H * 0.66; b.y = b.baseY;
-    game.buttons[mode] = b;
-  });
-}
-function goToMenu(state) {
-  Object.assign(game, {state, objects: [], pending: [], paused: false, freeze: 0, menuT: 0, buttons: {}});
-  placeButtons();
-  setNumHands(1);
-  updateHud();
-}
-function startGame(mode) {
-  Object.assign(game, {mode, state: 'play', score: 0, lives: START_LIVES, elapsed: 0, spawnTimer: 1, objects: [], pending: [],
-                       combo: 0, lastSlice: -1, overTimer: null, speed: 1, nextSpeedStep: 1.25, freeze: 0, paused: false});
-  play('start');
-  setNumHands(MODES[mode].hands);
-  updateHud();
-}
-function endGame() {
-  if (game.score > (best[game.mode] || 0)) {
-    best[game.mode] = game.score;
-    try { localStorage.setItem('fts-best', JSON.stringify(best)); } catch (e) {}
-    game.newBest = true;
-  } else game.newBest = false;
-  game.overTimer = 1.2;   // let the explosion play before the menu appears
-}
-function setPaused(p) {
-  if (game.state !== 'play' || game.overTimer !== null) p = false;
-  game.paused = p;
-  $('paused').hidden = !p;
-  if (p) $('resumeBtn').focus();
-}
-
-function spawnWave() {
-  const d = Math.min(1, game.elapsed / 90);
-  let size = 1 + Math.floor(Math.random() * (2 + Math.floor(3 * d)));
-  if (game.mode === 'rush') size += 1;   // two hands, more fruit
-  const bombChance = game.elapsed < 6 ? 0 : 0.08 + 0.15 * d;
-  const specialsOk = game.elapsed > 8;
-  let frostOnScreen = game.objects.some(o => o.kind === 'frost') || game.pending.some(p => p.obj.kind === 'frost');
-  for (let i = 0; i < size; i++) {
-    const r = Math.random();
-    let kind;
-    if (r < bombChance) kind = 'bomb';
-    else if (specialsOk && r < bombChance + 0.04 && game.freeze <= 0 && !frostOnScreen) { kind = 'frost'; frostOnScreen = true; }
-    else if (specialsOk && r < bombChance + 0.08) kind = 'golden';
-    else kind = pick(NORMAL);
-    game.pending.push({delay: i * rand(0.1, 0.25), obj: launch(makeObj(kind))});
-  }
-  game.spawnTimer = rand(1, 1.8) * (1 - 0.45 * d);
-}
-
-function onHit(o, angle, now) {
-  if (o.bomb) {
-    o.alive = false;
-    explosion(o.x, o.y);
-    game.flash = 1; game.shake = 0.5;
-    addText('BOOM!', o.x, o.y, '#ff6b3d', 2, 1.2);
-    play('bomb');
-    endGame();
-    return;
-  }
-  const t = FRUITS[o.kind];
-  game.halves.push(...sliceObj(o, angle));
-  splash(o.x, o.y, t.juice);
-  stain(o.x, o.y, o.r, t.juice);
-  play('slice');
-  if (o.kind === 'golden') {
-    game.score += 5; splash(o.x, o.y, '#ffffff', 15);
-    addText('+5', o.x, o.y - o.r, '#ffc21a', 1.4); play('golden');
-  } else if (o.kind === 'frost') {
-    game.score += 1; game.freeze = FREEZE_TIME;
-    addText('FREEZE!', o.x, o.y - o.r, '#bfe8ff', 1.4, 1.2); play('frost');
-  } else {
-    game.score += 1; addText('+1', o.x, o.y - o.r, '#fff4e0', 0.9);
-  }
-  game.combo = now - game.lastSlice <= COMBO_WINDOW ? game.combo + 1 : 1;
-  game.lastSlice = now;
-  updateHud();
-}
-
-function update(dt, now) {
-  const need = handsNeeded(), cuts = [];
-  handBlades.forEach((b, i) => { b.prune(now); if (i < need) b.takeCuts(cuts); else b.taken = now; });
-  for (const [id, b] of pointerBlades) { b.prune(now); b.takeCuts(cuts); if (!b.down && !b.pts.length) pointerBlades.delete(id); }
-
-  for (const p of particles) { p.vy += G() * 0.8 * dt; p.vx *= 1 - 1.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-  particles = particles.filter(p => p.life > 0);
-  for (const t of texts) { t.life -= dt; t.y -= 40 * S * dt; }
-  texts = texts.filter(t => t.life > 0);
-  for (const s of stains) s.a -= dt * 0.04;
-  stains = stains.filter(s => s.a > 0);
-  game.flash = Math.max(0, game.flash - dt * 2.5);
-  game.shake = Math.max(0, game.shake - dt);
-
-  if (game.paused) return;
-  const playing = game.state === 'play';
-  const gdt = playing ? dt * game.speed * (game.freeze > 0 ? FREEZE_SCALE : 1) : dt;
-  for (const h of game.halves) { step(h, gdt); }
-  game.halves = game.halves.filter(h => !(h.vy > 0 && h.y - h.r > H + 50));
-
-  if (!playing) { updateMenu(dt, cuts); return; }
-
-  if (game.overTimer !== null) {
-    for (const o of game.objects) step(o, gdt);
-    game.overTimer -= dt;
-    if (game.overTimer <= 0) goToMenu('over');
-    return;
-  }
-
-  game.elapsed += dt;
-  game.freeze = Math.max(0, game.freeze - dt);
-  if (game.mode === 'rush') {
-    game.speed = Math.min(RUSH_MAX, 1 + game.elapsed / 80);
-    if (game.speed >= game.nextSpeedStep) {
-      game.nextSpeedStep += 0.25;
-      addText('SPEED UP!', W / 2, H * 0.24, '#9fd8ff', 1.3, 1.2);
-      play('speedup');
-    }
-  }
-
-  game.spawnTimer -= gdt;
-  if (game.spawnTimer <= 0) spawnWave();
-  for (const p of game.pending) p.delay -= gdt;
-  game.objects.push(...game.pending.filter(p => p.delay <= 0).map(p => p.obj));
-  game.pending = game.pending.filter(p => p.delay > 0);
-
-  for (const o of game.objects) {
-    step(o, gdt);
-    if (!o.alive) continue;
-    for (const c of cuts) {
-      if (segHits(c, o.x, o.y, o.r + HIT_PAD * S)) {
-        onHit(o, c.angle, now);
-        if (game.overTimer !== null) return;
-        break;
-      }
-    }
-  }
-
-  // A dropped regular fruit costs a life; dropped bombs and specials are fine
-  for (const o of game.objects) {
-    if (!o.alive || o.bomb || !offscreen(o)) continue;
-    o.alive = false;
-    if (o.special) continue;
-    game.lives -= 1;
-    play('miss');
-    addText('✕', Math.min(Math.max(o.x, 40), W - 40), H - 50 * S, '#ff4d3d', 1.6);
-    updateHud();
-    if (game.lives <= 0) { endGame(); break; }
-  }
-  game.objects = game.objects.filter(o => o.alive && !offscreen(o));
-
-  // Finish a combo once the player pauses
-  if (game.combo && now - game.lastSlice > COMBO_WINDOW) {
-    if (game.combo >= 3) {
-      game.score += game.combo;
-      addText(`COMBO ×${game.combo}  +${game.combo}`, W / 2, H * 0.32, '#ffb000', 1.4, 1.3);
-      play('combo');
-      updateHud();
-    }
-    game.combo = 0;
-  }
-  updateFreezeBar();
-}
-
-function updateMenu(dt, cuts) {
-  game.menuT += dt;
-  Object.entries(game.buttons).forEach(([mode, b], i) => {
-    b.y = b.baseY + Math.sin(game.menuT * 2.5 + i * 1.5) * 10 * S;
-    b.angle += 0.7 * dt;
-  });
-  for (const [mode, b] of Object.entries(game.buttons)) {
-    for (const c of cuts) {
-      if (segHits(c, b.x, b.y, b.r)) {
-        game.halves.push(...sliceObj(b, c.angle));
-        splash(b.x, b.y, FRUITS[b.kind].juice, 40);
-        stain(b.x, b.y, b.r, FRUITS[b.kind].juice);
-        play('slice');
-        startGame(mode);
-        return;
-      }
-    }
-  }
-}
-
-/* ------------------------------------------------------------------ drawing */
-function drawWhole(c, o) {
-  const r = o.r;
-  c.save(); c.translate(o.x, o.y);
-  if (o.special) {   // pulsing glow ring so specials stand out
-    const t = FRUITS[o.kind];
-    c.strokeStyle = t.glow; c.lineWidth = 3 * S; c.globalAlpha = 0.7;
-    c.shadowColor = t.glow; c.shadowBlur = 18 * S;
-    c.beginPath(); c.arc(0, 0, r + (8 + 3 * Math.sin(o.t * 10)) * S, 0, TAU); c.stroke();
-    c.globalAlpha = 1; c.shadowBlur = 0;
-  }
-  c.rotate(o.angle);
-  c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 18 * S; c.shadowOffsetY = 8 * S;
-  if (o.bomb) {
-    c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(0, 0, r + 3 * S, 0, TAU); c.fill();   // red warning rim
-    c.shadowColor = 'transparent';
-    c.fillStyle = '#1c1c22'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-    c.fillStyle = '#3a3a44'; c.fillRect(-r * 0.25, -r * 1.15, r * 0.5, r * 0.3);
-    c.strokeStyle = '#c9a98c'; c.lineWidth = 3 * S;
-    c.beginPath(); c.moveTo(0, -r * 1.15); c.quadraticCurveTo(r * 0.4, -r * 1.5, r * 0.2, -r * 1.7); c.stroke();
-    const fl = (5 + 4 * Math.abs(Math.sin(o.t * 25))) * S;
-    c.fillStyle = '#ffcf6b'; c.beginPath(); c.arc(r * 0.2, -r * 1.7, fl, 0, TAU); c.fill();
-    c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(r * 0.2, -r * 1.7, fl * 0.45, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.ellipse(-r * .4, -r * .45, r * .25, r * .14, -0.6, 0, TAU); c.fill();
-    c.restore(); return;
-  }
-  const t = FRUITS[o.kind];
-  c.fillStyle = t.skin; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-  c.shadowColor = 'transparent'; c.shadowOffsetY = 0;
-  if (t.detail === 'stripes') {
-    c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();   // keep stripes inside the rind
-    c.strokeStyle = t.dark; c.lineWidth = r * 0.14;
-    for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse(i * r * 0.36, 0, r * 0.12, r * 0.95, 0, 0, TAU); c.stroke(); }
-    c.restore();
-  } else if (t.detail === 'dots') {
-    c.fillStyle = t.dark; c.globalAlpha = .3;
-    for (let i = 0; i < 24; i++) { const a = i * 2.4, d = r * (0.3 + ((i * 37) % 60) / 100); c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, 1.6 * S, 0, TAU); c.fill(); }
-    c.globalAlpha = 1;
-  } else if (t.detail === 'snow') {
-    c.strokeStyle = '#fff'; c.lineWidth = 3 * S; c.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI / 3, dx = Math.cos(a) * r * 0.6, dy = Math.sin(a) * r * 0.6;
-      c.beginPath(); c.moveTo(-dx, -dy); c.lineTo(dx, dy); c.stroke();
-    }
-  } else if (t.detail === 'sparkle') {
-    c.fillStyle = '#fff';
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2, s = (2 + 2.5 * Math.abs(Math.sin(o.t * 8 + i))) * S;
-      c.beginPath(); c.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, s, 0, TAU); c.fill();
-    }
-  }
-  const hg = c.createRadialGradient(-r * .35, -r * .4, 1, -r * .2, -r * .2, r * 1.1);
-  hg.addColorStop(0, 'rgba(255,255,255,.45)'); hg.addColorStop(.35, 'rgba(255,255,255,0)'); hg.addColorStop(1, 'rgba(0,0,0,.3)');
-  c.fillStyle = hg; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-  if (t.detail === 'stem') {
-    c.strokeStyle = '#5a3a1e'; c.lineWidth = 3 * S; c.beginPath(); c.moveTo(0, -r * .8); c.lineTo(r * .05, -r * 1.2); c.stroke();
-    c.fillStyle = '#4caf50'; c.beginPath(); c.ellipse(r * .28, -r * 1.1, r * .25, r * .11, -0.5, 0, TAU); c.fill();
-  }
-  c.restore();
-}
-function drawHalf(c, h) {
-  const t = FRUITS[h.kind], r = h.r;
-  c.save(); c.translate(h.x, h.y); c.rotate(h.angle);
-  c.fillStyle = t.skin; c.beginPath(); c.arc(0, 0, r, 0, Math.PI); c.closePath(); c.fill();
-  c.fillStyle = t.flesh; c.beginPath(); c.arc(0, 0, r * 0.86, 0, Math.PI); c.closePath(); c.fill();
-  c.fillStyle = t.inner; c.beginPath(); c.ellipse(0, 0, r * 0.86, r * 0.12, 0, 0, TAU); c.fill();
-  if (h.kind === 'watermelon') {
-    c.fillStyle = '#1b1b1b';
-    for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(-r * 0.5 + i * r * 0.25, r * 0.42 + (i % 2) * r * 0.12, 2.2 * S, 3.6 * S, 0.3, 0, TAU); c.fill(); }
-  } else if (t.detail === 'dots') {
-    c.strokeStyle = t.inner; c.lineWidth = 1.5 * S;
-    for (let i = 1; i < 6; i++) { const a = i / 6 * Math.PI; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); c.stroke(); }
-  } else if (t.detail === 'stem') {
-    c.fillStyle = h.kind === 'plum' ? '#8a5a22' : '#6b4a2a'; c.beginPath(); c.ellipse(0, r * 0.3, r * 0.12, r * 0.2, 0, 0, TAU); c.fill();
-  }
-  c.restore();
-}
-function drawText(c, s, x, y, size, color, weight = '', family = 'Shrikhand, Georgia, serif') {
-  c.font = `${weight} ${Math.round(size)}px ${family}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.lineWidth = Math.max(3, size * 0.16); c.strokeStyle = 'rgba(30,14,4,.9)'; c.lineJoin = 'round';
-  c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y);
-}
-
-function render() {
-  const c = ctx;
-  c.save();
-  if (game.shake > 0 && !reduceMotion) { const m = 25 * S * game.shake; c.translate(rand(-m, m), rand(-m, m)); }
-  c.drawImage(boardCv, 0, 0, W, H);
-  if (camOn && video.readyState >= 2) {   // faint mirrored camera, so players see themselves
-    const vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(W / vw, H / vh);
-    c.save(); c.globalAlpha = 0.2; c.translate(W, 0); c.scale(-1, 1);
-    c.drawImage(video, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc); c.restore();
-  }
-  if (game.freeze > 0 && game.state === 'play') { c.fillStyle = 'rgba(120,190,255,.16)'; c.fillRect(-50, -50, W + 100, H + 100); }
-  for (const s of stains) {
-    c.save(); c.globalAlpha = s.a; c.fillStyle = s.c; c.beginPath();
-    for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU, rr = s.r * (0.75 + 0.25 * Math.sin(a * 5 + s.seed)); c.lineTo(s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr * 0.8); }
-    c.fill(); c.restore();
-  }
-  for (const h of game.halves) drawHalf(c, h);
-  if (game.state === 'play') for (const o of game.objects) { if (o.alive) drawWhole(c, o); }
-  else {
-    for (const [mode, b] of Object.entries(game.buttons)) {
-      if (!b.alive) continue;
-      drawWhole(c, b);
-      const info = MODES[mode], y = b.y + b.r + 26 * S;
-      drawText(c, info.title, b.x, y, 26 * S, '#fff4e0');
-      drawText(c, info.sub, b.x, y + 28 * S, 15 * S, '#c9a98c', '600', 'Outfit, system-ui, sans-serif');
-      drawText(c, `best ${best[mode] || 0}`, b.x, y + 50 * S, 15 * S, '#ffb000', '800', 'Outfit, system-ui, sans-serif');
-    }
-  }
-  for (const p of particles) { c.globalAlpha = Math.min(1, p.life / p.max * 1.6); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, TAU); c.fill(); }
-  c.globalAlpha = 1;
-  for (const t of texts) { c.globalAlpha = Math.min(1, t.life / 0.3); drawText(c, t.s, t.x, t.y, 30 * S * t.scale + 6, t.color); }
-  c.globalAlpha = 1;
-  handBlades.forEach((b, i) => { if (i < handsNeeded()) b.draw(c); });
-  for (const b of pointerBlades.values()) b.draw(c);
-  c.restore();
-  if (game.flash > 0) { c.fillStyle = `rgba(255,240,210,${game.flash})`; c.fillRect(0, 0, W, H); }
-}
-
-/* ------------------------------------------------------------------ HUD (HTML) */
-const lastHud = {};
-function setText(id, text) { if (lastHud[id] !== text) { lastHud[id] = text; $(id).textContent = text; } }
-function updateHud() {
-  const playing = game.state === 'play';
-  $('hudScore').hidden = $('hudMode').hidden = $('hudRight').hidden = !playing;
-  $('pauseBtn').hidden = !playing;
-  $('menu').hidden = !(game.state === 'menu' && $('start').hidden);
-  $('over').hidden = game.state !== 'over';
-  setText('score', String(game.score));
-  setText('best', 'Best ' + Math.max(best[game.mode] || 0, game.score));
-  setText('modeName', MODES[game.mode].title);
-  [...$('lives').children].forEach((s, i) => s.classList.toggle('lost', i >= game.lives));
-  $('speed').hidden = game.mode !== 'rush';
-  setText('speed', 'Speed ×' + game.speed.toFixed(2));
-  if (game.state === 'over') {
-    setText('finalScore', String(game.score));
-    setText('overNote', `${MODES[game.mode].title} · ${game.newBest ? 'New best!' : 'Best ' + (best[game.mode] || 0)}`);
-  }
-}
-function updateFreezeBar() {
-  $('freeze').hidden = !(game.freeze > 0);
-  if (game.freeze > 0) $('freezeBar').style.width = (100 * game.freeze / FREEZE_TIME) + '%';
-  if (game.mode === 'rush') setText('speed', 'Speed ×' + game.speed.toFixed(2));
-}
-function setStatus(text, kind) { setText('status', text); $('dot').className = 'dot ' + (kind || ''); }
-
-/* ------------------------------------------------------------------ main loop */
-let lastT = performance.now() / 1000;
+let last = performance.now() / 1000;
 function frame(ms) {
-  const now = ms / 1000, dt = Math.min(now - lastT, 0.05);
-  lastT = now;
-  trackHands(ms);
-  update(dt, now);
-  render();
-  requestAnimationFrame(frame);
-}
-
-/* ------------------------------------------------------------------ pointer input (mouse / touch fallback) */
-cv.addEventListener('pointerdown', e => {
-  unlockAudio();
-  cv.setPointerCapture?.(e.pointerId);
-  const b = new Blade('#ffb000'); b.down = true; b.taken = performance.now() / 1000;
-  pointerBlades.set(e.pointerId, b);
-  b.add(e.clientX, e.clientY, performance.now() / 1000);
-});
-cv.addEventListener('pointermove', e => {
-  const b = pointerBlades.get(e.pointerId);
-  if (!b || !b.down) return;
-  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  for (const ev of (evs.length ? evs : [e])) b.add(ev.clientX, ev.clientY, (ev.timeStamp || performance.now()) / 1000);
-});
-const release = e => { const b = pointerBlades.get(e.pointerId); if (b) b.down = false; };
-cv.addEventListener('pointerup', release);
-cv.addEventListener('pointercancel', release);
-
-/* ------------------------------------------------------------------ hand tracking (MediaPipe Hand Landmarker, runs locally) */
-const TASKS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-let landmarker = null, loading = null, camOn = false, lastVideoTime = -1, numHands = 1, lastSeen = -1;
-const mini = $('miniCv'), mctx = mini.getContext('2d');
-
-function loadModel() {
-  if (loading) return loading;
-  loading = (async () => {
-    try {
-      const {HandLandmarker, FilesetResolver} = await import(`${TASKS}/vision_bundle.mjs`);
-      const files = await FilesetResolver.forVisionTasks(`${TASKS}/wasm`);
-      const opts = d => ({baseOptions: {modelAssetPath: MODEL, delegate: d}, runningMode: 'VIDEO', numHands,
-                          minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.3});
-      try { landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')); }
-      catch (e) { landmarker = await HandLandmarker.createFromOptions(files, opts('CPU')); }
-      return true;
-    } catch (e) {
-      console.error(e);
-      setStatus('Hand tracker failed to load. Drag with mouse or finger to slice.', 'bad');
-      return false;
+  const now = ms / 1000, dt = Math.min(now - last, 0.05); last = now;
+  const g = 1100 * S;
+  c.clearRect(0, 0, W, H);
+  for (const h of halves) { h.vy += g * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.angle += h.spin * dt; drawHalf(c, h, S); }
+  halves = halves.filter(h => h.y - h.r < H + 40);
+  for (const o of fruits) {
+    if (!o || !o.alive || now < o.born) continue;
+    place(o, now); o.angle += o.spin * dt; o.t += dt;
+    const k = Math.min(1, (now - o.born) / 0.25), e = reduce ? 1 : 1 - (1 - k) ** 3;   // pop in
+    c.save(); c.translate(o.x, o.y); c.scale(e, e); c.translate(-o.x, -o.y);
+    drawWhole(c, o, S); c.restore();
+  }
+  for (const d of drops) { d.vy += g * 0.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; c.globalAlpha = Math.max(0, d.life / d.max); c.fillStyle = d.color; c.beginPath(); c.arc(d.x, d.y, d.size, 0, TAU); c.fill(); }
+  c.globalAlpha = 1; drops = drops.filter(d => d.life > 0);
+  for (const t of texts) {
+    t.life -= dt; t.y -= 40 * S * dt;
+    c.globalAlpha = Math.max(0, Math.min(1, t.life / 0.3));
+    c.font = `${Math.round(22 * S)}px Shrikhand, Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 4; c.strokeStyle = 'rgba(30,14,4,.9)'; c.strokeText(t.s, t.x, t.y); c.fillStyle = '#ffb000'; c.fillText(t.s, t.x, t.y);
+  }
+  c.globalAlpha = 1; texts = texts.filter(t => t.life > 0);
+  trail = trail.filter(p => now - p.t < 0.16);
+  if (trail.length > 1) {   // the blade: saffron glow with a bright core
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < trail.length; i++) {
+      const k = i / trail.length;
+      c.strokeStyle = pass ? `rgba(255,250,235,${0.5 + k * 0.5})` : `rgba(255,176,0,${0.25 + k * 0.5})`;
+      c.lineWidth = (pass ? 1.5 + k * 4 : 4 + k * 11) * S;
+      c.beginPath(); c.moveTo(trail[i - 1].x, trail[i - 1].y); c.lineTo(trail[i].x, trail[i].y); c.stroke();
     }
-  })();
-  return loading;
-}
-function setNumHands(n) {
-  if (n === numHands) return;
-  numHands = n;
-  if (landmarker) Promise.resolve(landmarker.setOptions({numHands: n})).catch(() => {});
-}
-async function startCam() {
-  $('camBtn').hidden = true;
-  if (!navigator.mediaDevices?.getUserMedia) {
-    setStatus('This browser has no camera access. Drag to slice.', 'bad');
-    return;
+    c.restore();
   }
-  setStatus('Asking for the camera…', 'warn');
-  const model = loadModel();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 640}, height: {ideal: 480}, facingMode: 'user'}, audio: false});
-    video.srcObject = stream;
-    await video.play();
-    camOn = true;
-    $('mini').hidden = false;
-  } catch (e) {
-    console.error(e);
-    camOn = false;
-    setStatus(e.name === 'NotAllowedError' ? 'Camera blocked. Allow it in the address bar, or drag to slice.' : 'Camera unavailable. Drag to slice.', 'bad');
-    $('camBtn').hidden = false;
-    return;
-  }
-  setStatus('Loading hand tracker…', 'warn');
-  if (await model) setStatus('Show your hand to the camera', 'warn');
+  // Keep animating while something moves; with reduced motion, rest when idle
+  const busy = halves.length || drops.length || texts.length || trail.length || fruits.some(o => o && now < o.born + 0.3);
+  if (visible && (!reduce || busy)) requestAnimationFrame(frame); else running = false;
 }
+function wake() { if (!running) { running = true; last = performance.now() / 1000; requestAnimationFrame(frame); } }
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(cv);
 
-function trackHands(ms) {
-  if (!landmarker || !camOn || video.readyState < 2 || video.currentTime === lastVideoTime) return;
-  lastVideoTime = video.currentTime;
-  let res;
-  try { res = landmarker.detectForVideo(video, ms); } catch (e) { return; }
-  const t = ms / 1000;
-  mctx.save(); mctx.translate(mini.width, 0); mctx.scale(-1, 1); mctx.drawImage(video, 0, 0, mini.width, mini.height); mctx.restore();
-  const tips = [];
-  for (const lm of res.landmarks || []) {
-    const tip = lm[8];
-    // Mirror, and stretch a little so the screen edges are easy to reach
-    const nx = Math.min(1, Math.max(0, ((1 - tip.x) - 0.5) * 1.3 + 0.5));
-    const ny = Math.min(1, Math.max(0, (tip.y - 0.5) * 1.3 + 0.5));
-    tips.push([nx * W, ny * H]);
-    mctx.strokeStyle = 'rgba(255,244,224,.8)'; mctx.lineWidth = 1.5;
-    for (const [a, b] of [[0, 5], [5, 6], [6, 7], [7, 8], [0, 17], [5, 9], [9, 13], [13, 17]]) {
-      mctx.beginPath(); mctx.moveTo((1 - lm[a].x) * mini.width, lm[a].y * mini.height); mctx.lineTo((1 - lm[b].x) * mini.width, lm[b].y * mini.height); mctx.stroke();
-    }
-    mctx.fillStyle = '#ffb000'; mctx.beginPath(); mctx.arc((1 - tip.x) * mini.width, tip.y * mini.height, 5, 0, TAU); mctx.fill();
-  }
-  assignTips(tips, t);
-  const need = handsNeeded(), seen = Math.min(tips.length, need);
-  if (seen !== lastSeen || need !== game._lastNeed) {
-    lastSeen = seen; game._lastNeed = need;
-    if (seen === 0) setStatus(need === 2 ? 'Show both hands to the camera' : 'Show your hand to the camera', 'warn');
-    else if (need === 2 && seen === 1) setStatus('Tracking 1 hand. Show the other one too', 'warn');
-    else setStatus(seen === 2 ? 'Tracking both hands' : 'Tracking your finger', 'ok');
-  }
-}
-// Give each fingertip to the blade it most likely belongs to (closest trail;
-// when idle, left hand -> blade 0, right hand -> blade 1)
-function assignTips(tips, t) {
-  const n = handsNeeded();
-  tips = tips.slice(0, n);
-  if (!tips.length) return;
-  const blades = handBlades.slice(0, n);
-  const order = tips.map((_, i) => i).sort((a, b) => tips[a][0] - tips[b][0]);
-  const xRank = {}; order.forEach((ti, r) => { xRank[ti] = r; });
-  const perms = n === 1 ? [[0]] : tips.length === 1 ? [[0], [1]] : [[0, 1], [1, 0]];
-  let bestPerm = null, bestCost = null;
-  for (const perm of perms) {
-    let dist = 0, tie = 0;
-    perm.forEach((bi, ti) => {
-      const b = blades[bi];
-      if (b.active(t)) { const [lx, ly] = b.last(); dist += Math.hypot(tips[ti][0] - lx, tips[ti][1] - ly); }
-      tie += Math.abs(bi - xRank[ti]);
-    });
-    if (!bestCost || dist < bestCost[0] - 1e-6 || (Math.abs(dist - bestCost[0]) < 1e-6 && tie < bestCost[1])) { bestCost = [dist, tie]; bestPerm = perm; }
-  }
-  bestPerm.forEach((bi, ti) => blades[bi].add(tips[ti][0], tips[ti][1], t));
-}
-
-/* ------------------------------------------------------------------ controls */
-function toggleMute() {
-  audio.muted = !audio.muted;
-  try { localStorage.setItem('fts-muted', audio.muted ? '1' : '0'); } catch (e) {}
-  $('muteBtn').firstChild.textContent = audio.muted ? 'Sound off' : 'Sound on';
-}
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else document.documentElement.requestFullscreen?.().catch(() => {});
-}
-function beginFromStart(withCamera) {
-  unlockAudio();
-  $('start').hidden = true;
-  updateHud();
-  if (withCamera) startCam();
-  else { setStatus('Mouse / touch mode: drag to slice', 'ok'); $('camBtn').hidden = false; }
-}
-$('startCam').addEventListener('click', () => beginFromStart(true));
-$('startMouse').addEventListener('click', () => beginFromStart(false));
-$('camBtn').addEventListener('click', () => { unlockAudio(); startCam(); });
-$('muteBtn').addEventListener('click', () => { unlockAudio(); toggleMute(); });
-$('fsBtn').addEventListener('click', toggleFullscreen);
-$('pauseBtn').addEventListener('click', () => setPaused(!game.paused));
-$('resumeBtn').addEventListener('click', () => setPaused(false));
-document.querySelectorAll('[data-mode]').forEach(btn => btn.addEventListener('click', () => {
-  unlockAudio();
-  if (game.state !== 'play') startGame(btn.dataset.mode);
-}));
-addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  unlockAudio();
-  const k = e.key.toLowerCase();
-  if (!$('start').hidden) { if (k === 'enter') beginFromStart(true); return; }
-  if (k === 'p' || (k === 'escape' && game.state === 'play')) setPaused(!game.paused);
-  else if (k === 'm') toggleMute();
-  else if (k === 'f') toggleFullscreen();
-  else if ((k === '1' || k === '2') && game.state !== 'play') startGame(k === '1' ? 'classic' : 'rush');
-});
-document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play') setPaused(true); });
-addEventListener('resize', resize);
-
-$('muteBtn').firstChild.textContent = audio.muted ? 'Sound off' : 'Sound on';
-resize();
-goToMenu('menu');
-requestAnimationFrame(frame);
+function layout() { resize(); drawIcons(); wake(); }
+addEventListener('resize', layout);
+document.fonts?.ready.then(layout);
+layout();
 </script>
 </body>
 </html>
