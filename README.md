@@ -2,7 +2,13 @@
 
 A fruit-slicing game you control with your index fingertip in front of your Mac's camera.
 
-## Easiest way to play (no typing)
+## Play in the browser
+
+**https://pogi-hub.github.io/fingertip-fruit-slash/**: nothing to install. Works in Chrome, Edge, Firefox and Safari, on computers and phones.
+Click **Start with camera** and allow the camera; hand tracking runs inside the browser, so the video never leaves your device.
+No camera? Drag with the mouse or a finger instead. The web version lives in `web/index.html`.
+
+## Easiest way to play on a Mac (no typing)
 
 1. Open the `FruitNinja` folder in Finder and double-click **Fruit Slash**.
 2. The first time, it sets itself up (downloads about 150 MB, takes a few minutes). Just leave the window open.
