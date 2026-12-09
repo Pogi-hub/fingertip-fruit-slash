@@ -356,6 +356,21 @@ function frame(ms) {
 function wake() { if (!running) { running = true; last = performance.now() / 1000; requestAnimationFrame(frame); } }
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(cv);
 
+/* ---------------- get the hand tracker ready while people read the rules:
+   download its files at idle time into the browser cache, so the game starts
+   fast. Skipped on data-saver or very slow connections. */
+const TRACKER_FILES = ['mp/0.10.14/vision_bundle.js', 'mp/0.10.14/wasm/vision_wasm_internal.js',
+                       'mp/0.10.14/wasm/vision_wasm_internal.wasm', 'mp/models/hand_landmarker-float16-v1.task'];
+function warmTracker() {
+  const net = navigator.connection;
+  if (net && (net.saveData || /(^|-)2g$/.test(net.effectiveType || ''))) return;
+  fetch(TRACKER_FILES[0], {method: 'HEAD'}).then(r => {
+    if (!r.ok) return;   // this copy of the site has no local tracker files
+    for (const f of TRACKER_FILES) fetch(f, {priority: 'low'}).catch(() => {});
+  }).catch(() => {});
+}
+(window.requestIdleCallback || (cb => setTimeout(cb, 1500)))(warmTracker, {timeout: 4000});
+
 function layout() { resize(); drawIcons(); wake(); }
 addEventListener('resize', layout);
 document.fonts?.ready.then(layout);

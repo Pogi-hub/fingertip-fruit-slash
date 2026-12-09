@@ -1,0 +1,15 @@
+{
+  "name": "fingertip-fruit-slash-web",
+  "private": true,
+  "description": "Static web version of Fingertip Fruit Slash. `npm run build` writes the site to dist/.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "npm run build && python3 -m http.server 8765 --directory dist"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "0.10.14"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

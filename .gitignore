@@ -10,3 +10,9 @@ highscore.txt
 .DS_Store
 .vscode/
 tempCodeRunnerFile.py
+
+# Web build
+web/node_modules/
+web/dist/
+.vercel/
+web/.vercel/
